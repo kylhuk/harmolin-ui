@@ -1,0 +1,6 @@
+{
+  "name": "AI Chat",
+  "description": "A clean, modern AI chat application using the Gemini API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
