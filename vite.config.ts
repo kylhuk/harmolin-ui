@@ -1,22 +1,53 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import { componentTagger } from 'lovable-tagger';
 
-export default defineConfig(() => {
-  return {
-    plugins: [react(), tailwindcss()],
-    resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, '.', '');
+    return {
+      base: process.env.TAURI_ENV_PLATFORM ? './' : '/',
+      server: {
+        port: 8080,
+        host: '0.0.0.0',
       },
-    },
-    server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
-    },
-  };
+      plugins: [
+        react(),
+        mode === 'development' && componentTagger(),
+      ].filter(Boolean),
+      // SECURITY: Never inject secret API keys into client bundles via define.
+      // Use edge functions / backend proxies for any external API calls.
+      build: {
+        rollupOptions: {
+          input: {
+            main: path.resolve(__dirname, 'index.html'),
+            p0test: path.resolve(__dirname, 'p0-test.html'),
+          },
+          output: {
+            manualChunks(id: string) {
+              if (id.includes('node_modules')) {
+                if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/') || id.includes('/scheduler/')) {
+                  return 'react-vendor';
+                }
+                if (id.includes('framer-motion')) {
+                  return 'motion-vendor';
+                }
+                if (id.includes('lucide-react')) {
+                  return 'icons-vendor';
+                }
+                if (id.includes('@tanstack')) {
+                  return 'query-vendor';
+                }
+                return 'vendor';
+              }
+            },
+          },
+        },
+      },
+      resolve: {
+        alias: {
+          '@': path.resolve(__dirname, './src'),
+        }
+      }
+    };
 });
